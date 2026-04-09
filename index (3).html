@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>BotForge — Connexion</title>
+  <link rel="stylesheet" href="/css/main.css"/>
+  <script src="/config.js"></script>
+  <script src="https://www.google.com/recaptcha/api.js" async defer></script>
+  <style>
+    body {
+      background: var(--c-void);
+      display: flex; align-items: center; justify-content: center;
+      min-height: 100vh;
+      position: relative; overflow: hidden;
+    }
+
+    /* Animated grid background */
+    .bg-grid {
+      position: absolute; inset: 0; z-index: 0;
+      background-image:
+        linear-gradient(rgba(88,101,242,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(88,101,242,0.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+      mask-image: radial-gradient(ellipse 80% 80% at 50% 50%, black 30%, transparent 100%);
+    }
+
+    /* Glow orbs */
+    .orb {
+      position: absolute; border-radius: 50%;
+      filter: blur(90px); pointer-events: none; z-index: 0;
+    }
+    .orb-1 { width: 600px; height: 600px; top: -150px; left: -150px; background: rgba(88,101,242,0.1); animation: pulse 6s ease-in-out infinite; }
+    .orb-2 { width: 400px; height: 400px; bottom: -100px; right: -100px; background: rgba(235,69,158,0.07); animation: pulse 8s ease-in-out infinite 2s; }
+
+    /* Login card */
+    .login-wrap {
+      position: relative; z-index: 1;
+      width: 100%; max-width: 420px;
+      padding: 20px;
+    }
+
+    .login-card {
+      background: var(--c-surface);
+      border: 1px solid var(--c-border-hi);
+      border-radius: var(--r-xl);
+      padding: 40px 36px;
+      box-shadow: var(--shadow-lg), 0 0 60px rgba(88,101,242,0.08);
+      position: relative; overflow: hidden;
+    }
+    .login-card::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0; height: 2px;
+      background: linear-gradient(90deg, transparent, var(--c-blurple), var(--c-fuchsia), transparent);
+      animation: gradShift 4s linear infinite;
+      background-size: 200% auto;
+    }
+
+    /* Logo */
+    .logo {
+      display: flex; align-items: center; gap: 12px;
+      margin-bottom: 32px;
+    }
+    .logo-icon {
+      width: 44px; height: 44px;
+      background: var(--c-blurple);
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px;
+      box-shadow: 0 0 24px rgba(88,101,242,0.4);
+      flex-shrink: 0;
+    }
+    .logo-name {
+      font-family: var(--font-display);
+      font-size: 22px; font-weight: 800;
+      background: linear-gradient(135deg, var(--c-t1) 0%, var(--c-blurple-l) 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .logo-tag {
+      font-size: 10px; font-weight: 700; color: var(--c-t3);
+      text-transform: uppercase; letter-spacing: 0.1em;
+    }
+
+    /* Headline */
+    .headline {
+      font-family: var(--font-display);
+      font-size: 24px; font-weight: 800;
+      line-height: 1.25;
+      margin-bottom: 8px;
+    }
+    .headline-sub {
+      font-size: 13px; color: var(--c-t2);
+      margin-bottom: 28px;
+      line-height: 1.6;
+    }
+
+    /* Steps */
+    .steps-row {
+      display: flex; gap: 8px;
+      margin-bottom: 24px;
+    }
+    .step-item {
+      flex: 1; text-align: center;
+      padding: 10px 8px;
+      background: var(--c-raised);
+      border: 1px solid var(--c-border);
+      border-radius: var(--r-md);
+      font-size: 11px; color: var(--c-t3); font-weight: 600;
+      transition: all var(--transition);
+    }
+    .step-item.active {
+      border-color: var(--c-blurple);
+      background: rgba(88,101,242,0.08);
+      color: var(--c-blurple-l);
+    }
+    .step-item.done {
+      border-color: rgba(87,242,135,0.3);
+      background: rgba(87,242,135,0.06);
+      color: var(--c-green);
+    }
+    .step-icon { font-size: 16px; display: block; margin-bottom: 4px; }
+
+    /* reCAPTCHA container */
+    .recaptcha-wrap {
+      display: flex; justify-content: center;
+      margin: 20px 0;
+    }
+
+    /* Discord button */
+    .btn-discord {
+      display: flex; align-items: center; justify-content: center; gap: 12px;
+      width: 100%; padding: 15px 24px;
+      background: var(--c-blurple);
+      color: white; font-size: 15px; font-weight: 700;
+      border-radius: var(--r-md);
+      border: none; cursor: pointer;
+      transition: all var(--transition);
+      box-shadow: 0 4px 24px rgba(88,101,242,0.35);
+      text-decoration: none;
+      opacity: 0.4; pointer-events: none;
+    }
+    .btn-discord.ready {
+      opacity: 1; pointer-events: all;
+    }
+    .btn-discord:hover { background: var(--c-blurple-l); transform: translateY(-2px); box-shadow: 0 6px 32px rgba(88,101,242,0.5); }
+    .btn-discord:active { transform: scale(0.98); }
+    .btn-discord svg { width: 20px; height: 20px; flex-shrink: 0; }
+
+    /* Error banner */
+    .error-banner {
+      background: rgba(237,66,69,0.12);
+      border: 1px solid rgba(237,66,69,0.3);
+      border-radius: var(--r-md);
+      padding: 12px 16px;
+      font-size: 13px; color: var(--c-red);
+      display: none; margin-bottom: 16px;
+    }
+    .error-banner.show { display: flex; align-items: center; gap: 8px; }
+
+    /* Features grid */
+    .features {
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 8px; margin-top: 24px;
+    }
+    .feature-item {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 12px; color: var(--c-t3);
+    }
+    .feature-item span:first-child { font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="bg-grid"></div>
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+
+  <div class="login-wrap">
+    <div class="login-card">
+
+      <!-- Logo -->
+      <div class="logo">
+        <div class="logo-icon">🤖</div>
+        <div>
+          <div class="logo-name">BotForge</div>
+          <div class="logo-tag">Discord Bot Builder · No-Code</div>
+        </div>
+      </div>
+
+      <!-- Error -->
+      <div class="error-banner" id="error-banner">
+        <span>⚠️</span>
+        <span id="error-text">Une erreur est survenue</span>
+      </div>
+
+      <!-- Headline -->
+      <h1 class="headline">Crée ton bot<br/><span style="color:var(--c-blurple-l);">en quelques minutes.</span></h1>
+      <p class="headline-sub">Connecte Discord, ajoute ton bot par token, configure les modules et exporte le code — sans écrire une seule ligne.</p>
+
+      <!-- Steps progress -->
+      <div class="steps-row" id="steps-row">
+        <div class="step-item active" id="step-captcha">
+          <span class="step-icon">🛡️</span>
+          reCAPTCHA
+        </div>
+        <div class="step-item" id="step-discord">
+          <span class="step-icon">🔐</span>
+          Discord
+        </div>
+        <div class="step-item" id="step-dashboard">
+          <span class="step-icon">🚀</span>
+          Dashboard
+        </div>
+      </div>
+
+      <!-- reCAPTCHA -->
+      <div class="recaptcha-wrap" id="recaptcha-wrap">
+        <div
+          class="g-recaptcha"
+          data-sitekey=""
+          data-callback="onRecaptchaSuccess"
+          data-theme="dark"
+          id="recaptcha-widget"
+        ></div>
+      </div>
+
+      <!-- Discord login button -->
+      <a id="discord-btn" class="btn-discord" href="/auth/discord">
+        <svg viewBox="0 0 24 24" fill="white">
+          <path d="M20.317 4.492c-1.53-.69-3.17-1.2-4.885-1.49a.075.075 0 0 0-.079.036c-.21.369-.444.85-.608 1.23a18.566 18.566 0 0 0-5.487 0 12.36 12.36 0 0 0-.617-1.23A.077.077 0 0 0 8.562 3c-1.714.29-3.354.8-4.885 1.491a.07.07 0 0 0-.032.027C.533 9.093-.32 13.555.099 17.961a.08.08 0 0 0 .031.055 20.03 20.03 0 0 0 5.993 2.98.078.078 0 0 0 .084-.026c.462-.62.874-1.275 1.226-1.963.021-.04.001-.088-.041-.104a13.201 13.201 0 0 1-1.872-.878.075.075 0 0 1-.008-.125c.126-.093.252-.19.372-.287a.075.075 0 0 1 .078-.01c3.927 1.764 8.18 1.764 12.061 0a.075.075 0 0 1 .079.009c.12.098.245.195.372.288a.075.075 0 0 1-.006.125c-.598.344-1.22.635-1.873.877a.075.075 0 0 0-.041.105c.36.687.772 1.341 1.225 1.962a.077.077 0 0 0 .084.028 19.963 19.963 0 0 0 6.002-2.981.076.076 0 0 0 .032-.054c.5-5.094-.838-9.52-3.549-13.442a.06.06 0 0 0-.031-.028z"/>
+        </svg>
+        Continuer avec Discord
+      </a>
+
+      <!-- Features -->
+      <div class="features">
+        <div class="feature-item"><span>🧩</span><span>5 modules disponibles</span></div>
+        <div class="feature-item"><span>⚡</span><span>Simulation live</span></div>
+        <div class="feature-item"><span>📦</span><span>Export Discord.js</span></div>
+        <div class="feature-item"><span>🔒</span><span>Token chiffré AES-256</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container"></div>
+
+  <script src="/js/ui.js"></script>
+  <script>
+    // Afficher la clé reCAPTCHA depuis la config serveur
+    document.addEventListener('DOMContentLoaded', () => {
+      const siteKey = window.APP_CONFIG?.recaptchaSiteKey;
+      if (siteKey) {
+        document.querySelector('.g-recaptcha').setAttribute('data-sitekey', siteKey);
+      } else {
+        // Dev mode: skip recaptcha
+        document.getElementById('recaptcha-wrap').innerHTML =
+          '<p style="font-size:12px;color:var(--c-t3);text-align:center;">reCAPTCHA désactivé (RECAPTCHA_SITE_KEY non configuré)</p>';
+        enableDiscordBtn();
+      }
+
+      // Afficher erreur URL
+      const params = new URLSearchParams(window.location.search);
+      const err = params.get('error');
+      if (err) {
+        const msgs = {
+          auth_failed:       'Authentification Discord échouée',
+          recaptcha_required:'Veuillez valider le reCAPTCHA d\'abord',
+          login_required:    'Connexion requise pour accéder à cette page',
+        };
+        const banner = document.getElementById('error-banner');
+        document.getElementById('error-text').textContent = msgs[err] || err;
+        banner.classList.add('show');
+      }
+    });
+
+    // Callback reCAPTCHA
+    function onRecaptchaSuccess(token) {
+      fetch('/auth/verify-recaptcha', {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ token }),
+      })
+      .then(r => r.json())
+      .then(data => {
+        if (data.success) {
+          document.getElementById('step-captcha').className = 'step-item done';
+          document.getElementById('step-discord').className  = 'step-item active';
+          enableDiscordBtn();
+          Toast.success('reCAPTCHA validé !', 'Sécurité');
+        }
+      })
+      .catch(() => Toast.error('Erreur reCAPTCHA'));
+    }
+
+    function enableDiscordBtn() {
+      document.getElementById('discord-btn').classList.add('ready');
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>BotForge — Éditeur</title>
+  <link rel="stylesheet" href="/css/main.css"/>
+  <style>
+    body { background: var(--c-base); overflow: hidden; height: 100vh; }
+
+    /* ── Layout 3 colonnes ──────────────────────────────── */
+    .editor-shell { display: flex; flex-direction: column; height: 100vh; }
+
+    .editor-topbar {
+      height: 50px; flex-shrink: 0;
+      display: flex; align-items: center; gap: 12px;
+      padding: 0 20px;
+      background: var(--c-surface);
+      border-bottom: 1px solid var(--c-border);
+      z-index: 100;
+    }
+    .editor-topbar .back-btn {
+      color: var(--c-t2); text-decoration: none; font-size: 13px;
+      display: flex; align-items: center; gap: 6px;
+      transition: color var(--transition);
+    }
+    .editor-topbar .back-btn:hover { color: var(--c-t1); }
+    .bot-title-chip {
+      display: flex; align-items: center; gap: 8px;
+      background: var(--c-raised);
+      border: 1px solid var(--c-border);
+      border-radius: var(--r-md);
+      padding: 5px 12px;
+      font-size: 13px; font-weight: 600;
+    }
+    .bot-avatar-sm {
+      width: 24px; height: 24px; border-radius: 50%;
+      background: var(--c-blurple);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 700; overflow: hidden;
+    }
+    .bot-avatar-sm img { width: 100%; height: 100%; object-fit: cover; }
+    .topbar-spacer { flex: 1; }
+    .save-indicator {
+      font-size: 11px; color: var(--c-t3);
+      display: flex; align-items: center; gap: 5px;
+      transition: color var(--transition);
+    }
+    .save-indicator.saving { color: var(--c-yellow); animation: pulse 1s infinite; }
+    .save-indicator.saved  { color: var(--c-green); }
+
+    .editor-body {
+      display: flex; flex: 1; overflow: hidden;
+    }
+
+    /* ── LEFT: Module palette ───────────────────────────── */
+    .sidebar-modules {
+      width: 220px; flex-shrink: 0;
+      background: var(--c-surface);
+      border-right: 1px solid var(--c-border);
+      display: flex; flex-direction: column;
+      overflow: hidden;
+    }
+    .sidebar-section-title {
+      padding: 14px 16px 8px;
+      font-size: 10px; font-weight: 700; color: var(--c-t3);
+      text-transform: uppercase; letter-spacing: 0.1em;
+    }
+    .modules-palette {
+      padding: 0 12px 12px;
+      display: flex; flex-direction: column; gap: 6px;
+      overflow-y: auto; flex: 1;
+    }
+    .palette-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 12px;
+      background: var(--c-raised);
+      border: 1px solid var(--c-border);
+      border-radius: var(--r-md);
+      font-size: 12px; font-weight: 600;
+      cursor: grab; transition: all var(--transition);
+      user-select: none;
+    }
+    .palette-item:hover { border-color: var(--c-border-hi); background: var(--c-overlay); transform: translateX(2px); }
+    .palette-item:active { cursor: grabbing; }
+    .palette-item.in-use { opacity: 0.4; pointer-events: none; }
+    .palette-icon { font-size: 18px; flex-shrink: 0; }
+    .palette-info { flex: 1; min-width: 0; }
+    .palette-name { font-size: 12px; font-weight: 600; }
+    .palette-desc { font-size: 10px; color: var(--c-t3); margin-top: 1px; }
+    .palette-badge { font-size: 9px; font-weight: 700; padding: 2px 6px; border-radius: 999px; background: var(--c-blurple); color: white; }
+
+    /* Sidebar bottom: config */
+    .sidebar-config {
+      border-top: 1px solid var(--c-border);
+      padding: 12px;
+    }
+    .config-row { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+    .config-label { font-size: 10px; color: var(--c-t3); text-transform: uppercase; font-weight: 700; letter-spacing: 0.08em; }
+    .config-input {
+      background: var(--c-raised); border: 1px solid var(--c-border);
+      border-radius: var(--r-sm); padding: 7px 10px;
+      color: var(--c-t1); font-size: 12px; width: 100%;
+      transition: border-color var(--transition);
+    }
+    .config-input:focus { border-color: var(--c-blurple); outline: none; }
+
+    /* ── CENTER: Workspace ──────────────────────────────── */
+    .workspace {
+      flex: 1; display: flex; flex-direction: column;
+      overflow: hidden; background: var(--c-base);
+      min-width: 0;
+    }
+    .workspace-header {
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--c-border);
+      display: flex; align-items: center; justify-content: space-between;
+      background: var(--c-raised);
+    }
+    .workspace-title { font-size: 12px; font-weight: 600; color: var(--c-t2); }
+    .workspace-actions { display: flex; gap: 8px; }
+
+    .workspace-canvas {
+      flex: 1; overflow-y: auto; padding: 20px;
+      display: flex; flex-direction: column; gap: 12px;
+      position: relative;
+    }
+    .workspace-canvas.drag-active {
+      background: rgba(88,101,242,0.02);
+    }
+
+    .workspace-drop-zone {
+      border: 2px dashed var(--c-border);
+      border-radius: var(--r-lg);
+      padding: 32px;
+      text-align: center; color: var(--c-t3);
+      font-size: 13px;
+      transition: all var(--transition);
+      pointer-events: none;
+      display: none;
+    }
+    .workspace-canvas:empty .workspace-drop-zone { display: block; }
+    .workspace-canvas.has-modules .workspace-drop-zone { display: none; }
+
+    /* ── Module block in workspace ───────────────────────── */
+    .module-block {
+      background: var(--c-surface);
+      border: 1px solid var(--c-border);
+      border-radius: var(--r-lg);
+      overflow: hidden;
+      transition: all var(--transition);
+      animation: slideUp 0.2s ease;
+    }
+    .module-block:hover { border-color: var(--c-border-hi); }
+    .module-block.active { border-color: var(--c-blurple); box-shadow: 0 0 0 1px var(--c-blurple); }
+    .module-block.dragging { opacity: 0.4; }
+
+    .module-block-header {
+      display: flex; align-items: center; gap: 10px;
+      padding: 12px 16px;
+      background: var(--c-raised);
+      cursor: pointer;
+      user-select: none;
+    }
+    .module-block-header:hover { background: var(--c-overlay); }
+    .module-block-drag {
+      cursor: grab; color: var(--c-t4); font-size: 16px;
+      padding: 0 4px;
+    }
+    .module-block-drag:active { cursor: grabbing; }
+    .module-block-icon { font-size: 18px; }
+    .module-block-title { font-size: 13px; font-weight: 600; flex: 1; }
+
+    /* Toggle */
+    .toggle {
+      width: 36px; height: 20px;
+      background: var(--c-t4);
+      border-radius: 999px;
+      position: relative; cursor: pointer;
+      transition: background var(--transition);
+      flex-shrink: 0;
+    }
+    .toggle::after {
+      content: ''; position: absolute;
+      width: 14px; height: 14px; border-radius: 50%;
+      background: white; top: 3px; left: 3px;
+      transition: transform var(--transition);
+    }
+    .toggle.on { background: var(--c-blurple); }
+    .toggle.on::after { transform: translateX(16px); }
+
+    .module-block-remove {
+      width: 24px; height: 24px; border-radius: var(--r-sm);
+      background: transparent; border: none; cursor: pointer;
+      color: var(--c-t4); font-size: 14px;
+      display: flex; align-items: center; justify-content: center;
+      transition: all var(--transition);
+    }
+    .module-block-remove:hover { background: rgba(237,66,69,0.15); color: var(--c-red); }
+
+    .module-block-body {
+      padding: 16px;
+      display: none;
+    }
+    .module-block.expanded .module-block-body { display: block; }
+
+    /* Command rows */
+    .cmd-rows { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+    .cmd-row {
+      display: grid; grid-template-columns: 1fr 2fr auto;
+      gap: 8px; align-items: center;
+    }
+    .cmd-row .input-field { padding: 7px 10px; font-size: 12px; }
+    .cmd-row .btn-remove {
+      width: 28px; height: 28px; flex-shrink: 0;
+      background: rgba(237,66,69,0.1); border: 1px solid rgba(237,66,69,0.2);
+      border-radius: var(--r-sm); cursor: pointer;
+      color: var(--c-red); font-size: 14px;
+      display: flex; align-items: center; justify-content: center;
+      transition: all var(--transition);
+    }
+    .cmd-row .btn-remove:hover { background: rgba(237,66,69,0.25); }
+
+    /* Workspace empty drop area */
+    .drop-hint {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      flex: 1; min-height: 200px; text-align: center; color: var(--c-t3);
+    }
+    .drop-hint-icon { font-size: 40px; margin-bottom: 12px; opacity: 0.5; }
+    .drop-hint p { font-size: 13px; }
+
+    /* ── RIGHT: Live simulation ──────────────────────────── */
+    .preview-panel {
+      width: 300px; flex-shrink: 0;
+      background: var(--c-surface);
+      border-left: 1px solid var(--c-border);
+      display: flex; flex-direction: column;
+      overflow: hidden;
+    }
+    .preview-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--c-border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .preview-title {
+      font-size: 11px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.1em; color: var(--c-t3);
+      display: flex; align-items: center; gap: 6px;
+    }
+    .live-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--c-green);
+      animation: pulse 2s infinite;
+    }
+
+    /* Simulated chat */
+    .sim-chat {
+      flex: 1; overflow-y: auto;
+      padding: 12px; display: flex; flex-direction: column; gap: 8px;
+      background: var(--c-raised);
+    }
+    .sim-msg {
+      display: flex; gap: 8px; animation: slideUp 0.2s ease;
+    }
+    .sim-msg.bot-msg { flex-direction: row-reverse; }
+    .sim-avatar {
+      width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px; font-weight: 700; font-family: var(--font-display);
+    }
+    .sim-avatar.user { background: var(--c-blurple); }
+    .sim-avatar.bot  { background: linear-gradient(135deg, var(--c-green), #00a86b); }
+    .sim-bubble {
+      max-width: 200px; padding: 8px 12px;
+      border-radius: var(--r-md);
+      font-size: 12px; line-height: 1.5;
+    }
+    .sim-msg.user-msg .sim-bubble { background: var(--c-overlay); color: var(--c-t1); border-radius: 4px var(--r-md) var(--r-md) var(--r-md); }
+    .sim-msg.bot-msg .sim-bubble  { background: var(--c-blurple); color: white; border-radius: var(--r-md) 4px var(--r-md) var(--r-md); }
+    .sim-meta { font-size: 10px; color: var(--c-t4); margin-top: 3px; }
+
+    /* Simulation input */
+    .sim-input-row {
+      padding: 10px 12px;
+      border-top: 1px solid var(--c-border);
+      display: flex; gap: 6px;
+    }
+    .sim-input {
+      flex: 1; background: var(--c-raised); border: 1px solid var(--c-border);
+      border-radius: var(--r-md); padding: 7px 11px;
+      color: var(--c-t1); font-size: 12px;
+      transition: border-color var(--transition);
+    }
+    .sim-input:focus { border-color: var(--c-blurple); outline: none; }
+
+    /* Typing indicator */
+    .typing-indicator {
+      display: flex; align-items: center; gap: 4px;
+      padding: 6px 12px;
+    }
+    .typing-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--c-t3);
+      animation: dotBounce 1.2s ease-in-out infinite;
+    }
+    .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+
+    /* Variables help */
+    .vars-help {
+      padding: 8px 12px;
+      background: var(--c-raised);
+      border-top: 1px solid var(--c-border);
+      font-size: 10px; color: var(--c-t3);
+    }
+    .var-tag {
+      display: inline-block; padding: 1px 6px;
+      background: rgba(88,101,242,0.15); color: var(--c-blurple-l);
+      border-radius: 4px; font-family: var(--font-mono); font-size: 10px;
+      margin: 1px;
+    }
+  </style>
+</head>
+<body>
+<div class="editor-shell">
+
+  <!-- ── Topbar ─────────────────────────────────────────── -->
+  <header class="editor-topbar">
+    <a href="/dashboard" class="back-btn">← Dashboard</a>
+    <div style="width:1px;height:20px;background:var(--c-border);"></div>
+    <div class="bot-title-chip">
+      <div class="bot-avatar-sm" id="bot-avatar-sm"></div>
+      <span id="bot-name-title">Chargement...</span>
+    </div>
+    <div class="topbar-spacer"></div>
+    <div class="save-indicator" id="save-indicator">
+      <span>💾</span> <span id="save-text">Sauvegardé</span>
+    </div>
+    <button class="btn btn-ghost btn-sm" onclick="exportBot()">📦 Export</button>
+    <button class="btn btn-primary btn-sm" onclick="saveModules()">
+      <span class="btn-label">Sauvegarder</span>
+    </button>
+  </header>
+
+  <div class="editor-body">
+
+    <!-- ── LEFT SIDEBAR: Module palette + config ────────── -->
+    <aside class="sidebar-modules">
+      <div class="sidebar-section-title">Modules disponibles</div>
+      <div class="modules-palette" id="palette">
+
+        <div class="palette-item" draggable="true" data-type="commands"
+             data-name="Commandes" data-icon="💬" data-desc="Commandes texte avec réponses">
+          <span class="palette-icon">💬</span>
+          <div class="palette-info">
+            <div class="palette-name">Commandes</div>
+            <div class="palette-desc">Commandes + réponses</div>
+          </div>
+        </div>
+
+        <div class="palette-item" draggable="true" data-type="reactions"
+             data-name="Réactions auto" data-icon="✨" data-desc="Mots déclencheurs + réponses">
+          <span class="palette-icon">✨</span>
+          <div class="palette-info">
+            <div class="palette-name">Réactions auto</div>
+            <div class="palette-desc">Mots déclencheurs</div>
+          </div>
+        </div>
+
+        <div class="palette-item" draggable="true" data-type="moderation"
+             data-name="Modération" data-icon="🛡️" data-desc="Kick, ban, mute, logs">
+          <span class="palette-icon">🛡️</span>
+          <div class="palette-info">
+            <div class="palette-name">Modération</div>
+            <div class="palette-desc">Kick, ban, mute, logs</div>
+          </div>
+        </div>
+
+        <div class="palette-item" draggable="true" data-type="music"
+             data-name="Musique" data-icon="🎵" data-desc="Lecture audio, playlists">
+          <span class="palette-icon">🎵</span>
+          <div class="palette-info">
+            <div class="palette-name">Musique</div>
+            <div class="palette-desc">Lecture audio</div>
+          </div>
+          <span class="palette-badge">BETA</span>
+        </div>
+
+        <div class="palette-item" draggable="true" data-type="fun"
+             data-name="Fun & Jeux" data-icon="🎮" data-desc="Mini-jeux, sondages, citations">
+          <span class="palette-icon">🎮</span>
+          <div class="palette-info">
+            <div class="palette-name">Fun & Jeux</div>
+            <div class="palette-desc">Minijeux, sondages</div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Bot config -->
+      <div class="sidebar-config">
+        <div class="sidebar-section-title" style="padding:0 0 8px;">Configuration</div>
+        <div class="config-row">
+          <label class="config-label">Préfixe</label>
+          <input id="cfg-prefix" class="config-input" placeholder="!" maxlength="5" value="!"/>
+        </div>
+        <div class="config-row">
+          <label class="config-label">Canal Welcome</label>
+          <input id="cfg-welcome" class="config-input" placeholder="général"/>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ── CENTER: Workspace ─────────────────────────────── -->
+    <div class="workspace">
+      <div class="workspace-header">
+        <span class="workspace-title">🔧 Workspace — Glisse les modules ici</span>
+        <div class="workspace-actions">
+          <span id="module-count" class="t-xs text-t3">0 module(s)</span>
+        </div>
+      </div>
+      <div class="workspace-canvas" id="workspace" ondragover="onDragOver(event)" ondrop="onDrop(event)" ondragleave="onDragLeave(event)">
+        <div class="drop-hint" id="drop-hint">
+          <div class="drop-hint-icon">📦</div>
+          <p>Glisse des modules depuis la sidebar</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── RIGHT: Live simulation ───────────────────────── -->
+    <aside class="preview-panel">
+      <div class="preview-header">
+        <div class="preview-title">
+          <div class="live-dot"></div>
+          Simulation Live
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="clearChat()">Vider</button>
+      </div>
+
+      <div class="sim-chat" id="sim-chat">
+        <div class="sim-msg user-msg">
+          <div class="sim-avatar user">U</div>
+          <div>
+            <div class="sim-bubble">!help</div>
+            <div class="sim-meta">Toi • maintenant</div>
+          </div>
+        </div>
+        <div class="sim-msg bot-msg">
+          <div class="sim-avatar bot">🤖</div>
+          <div>
+            <div class="sim-bubble">👋 Active des modules pour commencer !</div>
+            <div class="sim-meta">Bot • maintenant</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="vars-help">
+        Variables :
+        <span class="var-tag">{user}</span>
+        <span class="var-tag">{server}</span>
+        <span class="var-tag">{time}</span>
+      </div>
+
+      <div class="sim-input-row">
+        <input type="text" class="sim-input" id="sim-input"
+          placeholder="Teste une commande..." maxlength="200"
+          onkeydown="if(event.key==='Enter') sendSimMessage()"/>
+        <button class="btn btn-primary btn-sm" onclick="sendSimMessage()">↩</button>
+      </div>
+    </aside>
+
+  </div><!-- /editor-body -->
+</div><!-- /editor-shell -->
+
+<div id="toast-container"></div>
+
+<script src="/js/ui.js"></script>
+<script src="/js/api.js"></script>
+<script>
+  // ── State ────────────────────────────────────────────────
+  let botId     = location.pathname.split('/').pop();
+  let botData   = null;
+  let modules   = [];   // Array of module objects
+  let dragSrc   = null; // palette-item being dragged
+  let saveTimer = null;
+
+  // ── Module templates ─────────────────────────────────────
+  const MODULE_TEMPLATES = {
+    commands: {
+      type: 'commands', name: 'Commandes', icon: '💬', enabled: true,
+      commands: [{ trigger: 'salut', response: 'Salut {user} ! 👋' }],
+    },
+    reactions: {
+      type: 'reactions', name: 'Réactions auto', icon: '✨', enabled: true,
+      rules: [{ keyword: 'merci', response: 'De rien {user} ! 😊', emoji: '🙏' }],
+    },
+    moderation: {
+      type: 'moderation', name: 'Modération', icon: '🛡️', enabled: true,
+      config: { welcomeChannel: 'général', logChannel: 'logs' },
+    },
+    music: {
+      type: 'music', name: 'Musique', icon: '🎵', enabled: true,
+      config: { volume: 80, maxQueue: 50 },
+    },
+    fun: {
+      type: 'fun', name: 'Fun & Jeux', icon: '🎮', enabled: true,
+      config: { enablePolls: true, enableQuotes: true, enableGames: true },
+    },
+  };
+
+  // ── Init ─────────────────────────────────────────────────
+  async function init() {
+    try {
+      const res  = await API.get(`/api/bots/${botId}`);
+      const data = await res.json();
+      if (!res.ok) { window.location.href = '/dashboard'; return; }
+
+      botData = data.bot;
+      modules = botData.modules || [];
+
+      // Topbar
+      document.getElementById('bot-name-title').textContent = botData.name;
+      const avatarEl = document.getElementById('bot-avatar-sm');
+      if (botData.avatar) {
+        avatarEl.innerHTML = `<img src="${botData.avatar}" alt="${botData.name}"/>`;
+      } else {
+        avatarEl.textContent = botData.name[0].toUpperCase();
+      }
+
+      // Config
+      const cfg = botData.config || {};
+      if (cfg.prefix)   document.getElementById('cfg-prefix').value  = cfg.prefix;
+      if (cfg.welcomeChannel) document.getElementById('cfg-welcome').value = cfg.welcomeChannel;
+
+      renderWorkspace();
+    } catch (err) {
+      Toast.error('Impossible de charger le bot');
+    }
+  }
+
+  // ── Drag from palette ─────────────────────────────────────
+  document.querySelectorAll('.palette-item').forEach(item => {
+    item.addEventListener('dragstart', e => {
+      dragSrc = item;
+      e.dataTransfer.effectAllowed = 'copy';
+      e.dataTransfer.setData('type', item.dataset.type);
+      setTimeout(() => item.classList.add('dragging'), 0);
+    });
+    item.addEventListener('dragend', () => item.classList.remove('dragging'));
+  });
+
+  function onDragOver(e) {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    document.getElementById('workspace').classList.add('drag-active');
+  }
+  function onDragLeave(e) {
+    if (!e.currentTarget.contains(e.relatedTarget)) {
+      document.getElementById('workspace').classList.remove('drag-active');
+    }
+  }
+  function onDrop(e) {
+    e.preventDefault();
+    document.getElementById('workspace').classList.remove('drag-active');
+    const type = e.dataTransfer.getData('type');
+    if (!type) return;
+    addModule(type);
+  }
+
+  // ── Add module ────────────────────────────────────────────
+  function addModule(type) {
+    if (modules.find(m => m.type === type)) {
+      Toast.warn('Ce module est déjà dans le workspace', 'Déjà présent');
+      return;
+    }
+    const tmpl = JSON.parse(JSON.stringify(MODULE_TEMPLATES[type]));
+    modules.push(tmpl);
+    renderWorkspace();
+    scheduleSave();
+    Toast.success(`Module "${tmpl.name}" ajouté !`, '');
+  }
+
+  // ── Remove module ─────────────────────────────────────────
+  function removeModule(type) {
+    modules = modules.filter(m => m.type !== type);
+    renderWorkspace();
+    scheduleSave();
+  }
+
+  // ── Toggle module ─────────────────────────────────────────
+  function toggleModule(type) {
+    const mod = modules.find(m => m.type === type);
+    if (mod) { mod.enabled = !mod.enabled; }
+    renderWorkspace();
+    scheduleSave();
+  }
+
+  // ── Render workspace ──────────────────────────────────────
+  function renderWorkspace() {
+    const ws = document.getElementById('workspace');
+    const hint = document.getElementById('drop-hint');
+
+    // Update palette in-use states
+    document.querySelectorAll('.palette-item').forEach(item => {
+      const inUse = !!modules.find(m => m.type === item.dataset.type);
+      item.classList.toggle('in-use', inUse);
+    });
+
+    document.getElementById('module-count').textContent = `${modules.length} module(s)`;
+
+    // Remove old blocks (keep drop hint)
+    ws.querySelectorAll('.module-block').forEach(b => b.remove());
+
+    if (modules.length === 0) {
+      hint.style.display = 'flex';
+      return;
+    }
+    hint.style.display = 'none';
+
+    modules.forEach(mod => ws.appendChild(buildModuleBlock(mod)));
+  }
+
+  // ── Build module block ────────────────────────────────────
+  function buildModuleBlock(mod) {
+    const el = document.createElement('div');
+    el.className = `module-block${mod.enabled ? ' active' : ''}`;
+    el.id = `block-${mod.type}`;
+
+    const innerHtml = buildModuleForm(mod);
+
+    el.innerHTML = `
+      <div class="module-block-header" onclick="toggleExpand('${mod.type}')">
+        <span class="module-block-drag" title="Déplacer">⠿</span>
+        <span class="module-block-icon">${mod.icon}</span>
+        <span class="module-block-title">${mod.name}</span>
+        <div class="toggle ${mod.enabled ? 'on' : ''}" id="toggle-${mod.type}"
+             onclick="event.stopPropagation(); toggleModule('${mod.type}')" title="${mod.enabled ? 'Désactiver' : 'Activer'}"></div>
+        <button class="module-block-remove" onclick="event.stopPropagation(); removeModule('${mod.type}')" title="Supprimer">✕</button>
+      </div>
+      <div class="module-block-body" id="body-${mod.type}">
+        ${innerHtml}
+      </div>
+    `;
+
+    return el;
+  }
+
+  function toggleExpand(type) {
+    const block = document.getElementById(`block-${type}`);
+    block.classList.toggle('expanded');
+  }
+
+  // ── Module-specific forms ─────────────────────────────────
+  function buildModuleForm(mod) {
+    if (mod.type === 'commands') {
+      const rows = (mod.commands || []).map((cmd, i) => `
+        <div class="cmd-row" id="cmd-${i}">
+          <input class="input-field" placeholder="trigger" value="${escapeAttr(cmd.trigger)}"
+            oninput="updateCmd('${mod.type}',${i},'trigger',this.value)"/>
+          <input class="input-field" placeholder="réponse {user}" value="${escapeAttr(cmd.response)}"
+            oninput="updateCmd('${mod.type}',${i},'response',this.value)"/>
+          <button class="btn-remove" onclick="removeCmd('${mod.type}',${i})">✕</button>
+        </div>
+      `).join('');
+      return `
+        <div class="t-xs text-t3" style="margin-bottom:8px;">Préfixe configuré dans la sidebar → <strong id="prefix-display">${document.getElementById('cfg-prefix')?.value || '!'}</strong></div>
+        <div class="cmd-rows" id="cmds-commands">${rows}</div>
+        <button class="btn btn-ghost btn-sm" onclick="addCmd('commands')">＋ Ajouter une commande</button>
+      `;
+    }
+
+    if (mod.type === 'reactions') {
+      const rows = (mod.rules || []).map((rule, i) => `
+        <div class="cmd-row" id="rule-${i}" style="grid-template-columns:1fr 2fr 1fr auto;">
+          <input class="input-field" placeholder="mot-clé" value="${escapeAttr(rule.keyword)}"
+            oninput="updateRule(${i},'keyword',this.value)"/>
+          <input class="input-field" placeholder="réponse" value="${escapeAttr(rule.response)}"
+            oninput="updateRule(${i},'response',this.value)"/>
+          <input class="input-field" placeholder="emoji" value="${escapeAttr(rule.emoji||'')}"
+            oninput="updateRule(${i},'emoji',this.value)"/>
+          <button class="btn-remove" onclick="removeRule(${i})">✕</button>
+        </div>
+      `).join('');
+      return `
+        <div class="cmd-rows" id="cmds-reactions">${rows}</div>
+        <button class="btn btn-ghost btn-sm" onclick="addRule()">＋ Ajouter une règle</button>
+      `;
+    }
+
+    if (mod.type === 'moderation') {
+      const cfg = mod.config || {};
+      return `
+        <div class="grid-2" style="gap:10px;">
+          <div class="input-wrap">
+            <label class="input-label">Canal Welcome</label>
+            <input class="input-field" placeholder="général" value="${escapeAttr(cfg.welcomeChannel||'')}"
+              oninput="updateModConfig('moderation','welcomeChannel',this.value)"/>
+          </div>
+          <div class="input-wrap">
+            <label class="input-label">Canal Logs</label>
+            <input class="input-field" placeholder="logs" value="${escapeAttr(cfg.logChannel||'')}"
+              oninput="updateModConfig('moderation','logChannel',this.value)"/>
+          </div>
+        </div>
+        <div class="t-xs text-t3 mt-8">Commandes générées : <code style="font-family:var(--font-mono)">!kick @user, !ban @user, !mute @user 10, !clear 5</code></div>
+      `;
+    }
+
+    if (mod.type === 'music') {
+      const cfg = mod.config || {};
+      return `
+        <div class="grid-2" style="gap:10px;">
+          <div class="input-wrap">
+            <label class="input-label">Volume par défaut (%)</label>
+            <input type="number" class="input-field" min="0" max="100" value="${cfg.volume||80}"
+              oninput="updateModConfig('music','volume',+this.value)"/>
+          </div>
+          <div class="input-wrap">
+            <label class="input-label">Taille max file</label>
+            <input type="number" class="input-field" min="1" max="200" value="${cfg.maxQueue||50}"
+              oninput="updateModConfig('music','maxQueue',+this.value)"/>
+          </div>
+        </div>
+        <div class="t-xs text-t3 mt-8">Commandes : <code style="font-family:var(--font-mono)">!play, !pause, !skip, !queue, !stop</code></div>
+      `;
+    }
+
+    if (mod.type === 'fun') {
+      const cfg = mod.config || {};
+      return `
+        <div class="flex-col" style="gap:8px;">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+            <input type="checkbox" ${cfg.enablePolls ? 'checked' : ''} onchange="updateModConfig('fun','enablePolls',this.checked)"/> Sondages (!poll)
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+            <input type="checkbox" ${cfg.enableQuotes ? 'checked' : ''} onchange="updateModConfig('fun','enableQuotes',this.checked)"/> Citations aléatoires (!citation)
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+            <input type="checkbox" ${cfg.enableGames !== false ? 'checked' : ''} onchange="updateModConfig('fun','enableGames',this.checked)"/> Mini-jeux (!rps, !defi)
+          </label>
+        </div>
+      `;
+    }
+
+    return `<p class="t-xs text-t3">Configuration avancée disponible bientôt.</p>`;
+  }
+
+  // ── Live edit helpers ─────────────────────────────────────
+  function updateCmd(type, i, field, value) {
+    const mod = modules.find(m => m.type === type);
+    if (mod?.commands?.[i]) mod.commands[i][field] = value;
+    scheduleSave();
+  }
+
+  function addCmd(type) {
+    const mod = modules.find(m => m.type === type);
+    if (!mod) return;
+    mod.commands = mod.commands || [];
+    mod.commands.push({ trigger: '', response: '' });
+    renderWorkspace();
+    document.getElementById(`block-${type}`)?.classList.add('expanded');
+    scheduleSave();
+  }
+
+  function removeCmd(type, i) {
+    const mod = modules.find(m => m.type === type);
+    if (mod?.commands) mod.commands.splice(i, 1);
+    renderWorkspace();
+    document.getElementById(`block-${type}`)?.classList.add('expanded');
+    scheduleSave();
+  }
+
+  function updateRule(i, field, value) {
+    const mod = modules.find(m => m.type === 'reactions');
+    if (mod?.rules?.[i]) mod.rules[i][field] = value;
+    scheduleSave();
+  }
+  function addRule() {
+    const mod = modules.find(m => m.type === 'reactions');
+    if (!mod) return;
+    mod.rules = mod.rules || [];
+    mod.rules.push({ keyword: '', response: '', emoji: '' });
+    renderWorkspace();
+    document.getElementById('block-reactions')?.classList.add('expanded');
+    scheduleSave();
+  }
+  function removeRule(i) {
+    const mod = modules.find(m => m.type === 'reactions');
+    if (mod?.rules) mod.rules.splice(i, 1);
+    renderWorkspace();
+    document.getElementById('block-reactions')?.classList.add('expanded');
+    scheduleSave();
+  }
+
+  function updateModConfig(type, key, value) {
+    const mod = modules.find(m => m.type === type);
+    if (mod) { mod.config = mod.config || {}; mod.config[key] = value; }
+    scheduleSave();
+  }
+
+  // ── Save ──────────────────────────────────────────────────
+  function scheduleSave() {
+    const ind = document.getElementById('save-indicator');
+    ind.className = 'save-indicator saving';
+    document.getElementById('save-text').textContent = 'Modification...';
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveModules, 1500);
+  }
+
+  async function saveModules() {
+    clearTimeout(saveTimer);
+    const ind = document.getElementById('save-indicator');
+    ind.className = 'save-indicator saving';
+
+    const config = {
+      prefix:         document.getElementById('cfg-prefix').value || '!',
+      welcomeChannel: document.getElementById('cfg-welcome').value || '',
+    };
+
+    try {
+      const res  = await API.put(`/api/bots/${botId}/modules`, { modules, config });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      ind.className = 'save-indicator saved';
+      document.getElementById('save-text').textContent = 'Sauvegardé ✓';
+      setTimeout(() => {
+        ind.className = 'save-indicator';
+        document.getElementById('save-text').textContent = 'Sauvegardé';
+      }, 3000);
+    } catch (err) {
+      ind.className = 'save-indicator';
+      Toast.error('Erreur sauvegarde', err.message);
+    }
+  }
+
+  // ── Export ────────────────────────────────────────────────
+  async function exportBot() {
+    await saveModules();
+    try {
+      const res = await fetch(`/api/bots/${botId}/export`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ format: 'zip' }),
+      });
+      const blob = await res.blob();
+      const url  = URL.createObjectURL(blob);
+      const a    = document.createElement('a'); a.href=url; a.download='bot.zip'; a.click();
+      URL.revokeObjectURL(url);
+      Toast.success('Code Discord.js exporté !', 'Export');
+    } catch (err) {
+      Toast.error(err.message);
+    }
+  }
+
+  // ── Live simulation ───────────────────────────────────────
+  async function sendSimMessage() {
+    const input = document.getElementById('sim-input');
+    const msg   = input.value.trim();
+    if (!msg) return;
+    input.value = '';
+
+    const chat = document.getElementById('sim-chat');
+
+    // User bubble
+    const time = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    chat.innerHTML += `
+      <div class="sim-msg user-msg">
+        <div class="sim-avatar user">U</div>
+        <div>
+          <div class="sim-bubble">${escapeHtml(msg)}</div>
+          <div class="sim-meta">Toi • ${time}</div>
+        </div>
+      </div>
+    `;
+    chat.scrollTop = chat.scrollHeight;
+
+    // Typing indicator
+    const typingId = 'typing-' + Date.now();
+    chat.innerHTML += `
+      <div class="sim-msg bot-msg" id="${typingId}">
+        <div class="sim-avatar bot">🤖</div>
+        <div class="typing-indicator">
+          <div class="typing-dot"></div>
+          <div class="typing-dot"></div>
+          <div class="typing-dot"></div>
+        </div>
+      </div>
+    `;
+    chat.scrollTop = chat.scrollHeight;
+
+    try {
+      await saveModules();
+      const res  = await API.post(`/api/bots/${botId}/test`, {
+        message: msg,
+        variables: { user: 'Testeur', server: 'Mon Serveur' },
+      });
+      const data = await res.json();
+
+      document.getElementById(typingId)?.remove();
+
+      if (data.results && data.results.length > 0) {
+        for (const result of data.results) {
+          chat.innerHTML += `
+            <div class="sim-msg bot-msg">
+              <div class="sim-avatar bot">🤖</div>
+              <div>
+                <div class="sim-bubble">${escapeHtml(result.response)}</div>
+                <div class="sim-meta">Bot [${result.module}] • ${time}</div>
+              </div>
+            </div>
+          `;
+        }
+      }
+    } catch {
+      document.getElementById(typingId)?.remove();
+      chat.innerHTML += `
+        <div class="sim-msg bot-msg">
+          <div class="sim-avatar bot">🤖</div>
+          <div><div class="sim-bubble" style="background:var(--c-red)">Erreur de simulation</div></div>
+        </div>
+      `;
+    }
+
+    chat.scrollTop = chat.scrollHeight;
+  }
+
+  function clearChat() {
+    document.getElementById('sim-chat').innerHTML = '';
+  }
+
+  // ── Helpers ───────────────────────────────────────────────
+  function escapeHtml(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+  function escapeAttr(s) {
+    return String(s||'').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  }
+
+  // Prefix display live update
+  document.getElementById('cfg-prefix')?.addEventListener('input', function() {
+    document.querySelectorAll('#prefix-display').forEach(el => el.textContent = this.value || '!');
+    scheduleSave();
+  });
+  document.getElementById('cfg-welcome')?.addEventListener('input', scheduleSave);
+
+  init();
+</script>
+</body>
+</html>

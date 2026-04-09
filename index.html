@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>BotForge — Dashboard</title>
+  <link rel="stylesheet" href="/css/main.css"/>
+  <style>
+    /* ── App shell ──────────────────────────────────────── */
+    body { background: var(--c-base); }
+
+    .app { display: flex; flex-direction: column; min-height: 100vh; }
+
+    /* ── Topbar ─────────────────────────────────────────── */
+    .topbar {
+      height: 56px;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 28px;
+      background: var(--c-surface);
+      border-bottom: 1px solid var(--c-border);
+      position: sticky; top: 0; z-index: 100;
+      backdrop-filter: blur(12px);
+    }
+    .topbar-logo {
+      display: flex; align-items: center; gap: 10px;
+      font-family: var(--font-display); font-size: 17px; font-weight: 800;
+    }
+    .topbar-logo-icon {
+      width: 32px; height: 32px;
+      background: var(--c-blurple); border-radius: 9px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px; box-shadow: 0 0 14px rgba(88,101,242,0.4);
+    }
+    .topbar-user {
+      display: flex; align-items: center; gap: 10px;
+    }
+    .user-avatar-wrap {
+      width: 34px; height: 34px; border-radius: 50%;
+      overflow: hidden; background: var(--c-blurple);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px; font-weight: 700;
+      border: 2px solid rgba(88,101,242,0.4);
+    }
+    .user-avatar-wrap img { width: 100%; height: 100%; object-fit: cover; }
+
+    /* ── Page content ───────────────────────────────────── */
+    .page { flex: 1; padding: 32px 28px; max-width: 1300px; margin: 0 auto; width: 100%; }
+
+    /* ── Page header ────────────────────────────────────── */
+    .page-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 28px;
+    }
+    .page-title {
+      font-family: var(--font-display); font-size: 26px; font-weight: 800;
+    }
+    .page-subtitle { font-size: 13px; color: var(--c-t2); margin-top: 4px; }
+
+    /* ── Stats bar ──────────────────────────────────────── */
+    .stats-bar {
+      display: flex; gap: 12px;
+      margin-bottom: 28px;
+    }
+    .stat-chip {
+      display: flex; align-items: center; gap: 8px;
+      padding: 10px 16px;
+      background: var(--c-surface);
+      border: 1px solid var(--c-border);
+      border-radius: var(--r-md);
+      font-size: 13px;
+    }
+    .stat-chip-val { font-weight: 700; font-size: 15px; }
+    .stat-chip-lbl { color: var(--c-t3); font-size: 11px; margin-top: 1px; }
+
+    /* ── Bots grid ──────────────────────────────────────── */
+    .bots-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 16px;
+    }
+
+    /* ── Bot card ───────────────────────────────────────── */
+    .bot-card {
+      background: var(--c-surface);
+      border: 1px solid var(--c-border);
+      border-radius: var(--r-lg);
+      overflow: hidden;
+      transition: all var(--transition);
+      animation: slideUp 0.3s ease both;
+    }
+    .bot-card:hover { border-color: var(--c-border-hi); transform: translateY(-2px); box-shadow: var(--shadow-md); }
+
+    .bot-card-top {
+      position: relative;
+      padding: 20px;
+      background: linear-gradient(135deg, var(--c-raised) 0%, var(--c-overlay) 100%);
+      border-bottom: 1px solid var(--c-border);
+    }
+    .bot-card-avatar {
+      width: 56px; height: 56px; border-radius: 50%;
+      overflow: hidden; background: var(--c-blurple);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 24px; font-weight: 700;
+      border: 3px solid rgba(88,101,242,0.3);
+      margin-bottom: 12px;
+    }
+    .bot-card-avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+    .bot-card-name { font-family: var(--font-display); font-size: 16px; font-weight: 700; }
+    .bot-card-id   { font-size: 11px; color: var(--c-t3); font-family: var(--font-mono); margin-top: 2px; }
+
+    .bot-status-indicator {
+      position: absolute; top: 16px; right: 16px;
+      display: flex; align-items: center; gap: 5px;
+      font-size: 11px; font-weight: 600; color: var(--c-t3);
+    }
+    .status-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--c-t4);
+    }
+    .status-dot.online  { background: var(--c-green); box-shadow: 0 0 8px var(--c-green); animation: pulse 2s infinite; }
+    .status-dot.offline { background: var(--c-t4); }
+
+    .bot-card-body { padding: 16px 20px; }
+
+    .modules-preview {
+      display: flex; flex-wrap: wrap; gap: 5px;
+      min-height: 26px;
+      margin-bottom: 16px;
+    }
+    .module-tag {
+      font-size: 10px; font-weight: 600; padding: 2px 8px;
+      border-radius: 999px; border: 1px solid;
+    }
+    .module-tag.commands   { color: var(--c-blurple-l); border-color: rgba(88,101,242,0.3); background: rgba(88,101,242,0.08); }
+    .module-tag.reactions  { color: var(--c-yellow); border-color: rgba(254,231,92,0.3); background: rgba(254,231,92,0.06); }
+    .module-tag.moderation { color: var(--c-red); border-color: rgba(237,66,69,0.3); background: rgba(237,66,69,0.06); }
+    .module-tag.music      { color: var(--c-green); border-color: rgba(87,242,135,0.3); background: rgba(87,242,135,0.06); }
+    .module-tag.fun        { color: var(--c-orange); border-color: rgba(240,178,50,0.3); background: rgba(240,178,50,0.06); }
+
+    .bot-card-actions {
+      display: flex; gap: 8px;
+    }
+    .bot-card-actions .btn { flex: 1; justify-content: center; }
+
+    /* ── Add bot card ────────────────────────────────────── */
+    .add-bot-card {
+      background: transparent;
+      border: 2px dashed var(--c-border);
+      border-radius: var(--r-lg);
+      padding: 40px 20px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 12px; cursor: pointer;
+      transition: all var(--transition);
+      color: var(--c-t3); font-size: 13px; font-weight: 600;
+      text-align: center;
+      min-height: 200px;
+    }
+    .add-bot-card:hover {
+      border-color: var(--c-blurple);
+      background: rgba(88,101,242,0.04);
+      color: var(--c-blurple-l);
+      transform: translateY(-2px);
+    }
+    .add-bot-icon { font-size: 36px; opacity: 0.6; transition: all var(--transition); }
+    .add-bot-card:hover .add-bot-icon { opacity: 1; transform: scale(1.1); }
+
+    /* ── Empty state ────────────────────────────────────── */
+    .empty-state {
+      grid-column: 1 / -1;
+      text-align: center; padding: 60px 20px;
+    }
+    .empty-icon { font-size: 52px; margin-bottom: 16px; }
+    .empty-title { font-family: var(--font-display); font-size: 20px; font-weight: 700; margin-bottom: 8px; }
+    .empty-desc  { color: var(--c-t2); font-size: 13px; max-width: 300px; margin: 0 auto 24px; }
+
+    /* ── Add bot modal form ──────────────────────────────── */
+    .token-hint {
+      display: flex; gap: 10px; align-items: flex-start;
+      background: rgba(88,101,242,0.06);
+      border: 1px solid rgba(88,101,242,0.15);
+      border-radius: var(--r-md);
+      padding: 12px 14px;
+      font-size: 12px; color: var(--c-t2);
+      margin-bottom: 16px;
+    }
+    .token-hint a { color: var(--c-blurple-l); }
+
+    /* Skeleton */
+    .bot-card-skeleton {
+      border-radius: var(--r-lg); overflow: hidden;
+      border: 1px solid var(--c-border);
+    }
+    .bot-card-skeleton .top    { height: 140px; }
+    .bot-card-skeleton .body   { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+    .bot-card-skeleton .line-1 { height: 14px; width: 60%; }
+    .bot-card-skeleton .line-2 { height: 11px; width: 40%; }
+    .bot-card-skeleton .btns   { height: 36px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ── Topbar ─────────────────────────────────────────── -->
+  <header class="topbar">
+    <div class="topbar-logo">
+      <div class="topbar-logo-icon">🤖</div>
+      BotForge
+    </div>
+    <div class="topbar-user">
+      <div id="user-name" class="text-t2 t-sm truncate" style="max-width:160px;"></div>
+      <div class="user-avatar-wrap" id="user-avatar-wrap">
+        <span id="user-avatar-fallback">?</span>
+      </div>
+      <a href="/auth/logout" class="btn btn-ghost btn-sm">Déconnexion</a>
+    </div>
+  </header>
+
+  <!-- ── Page ───────────────────────────────────────────── -->
+  <main class="page">
+
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Mes Bots <span id="bots-count" style="color:var(--c-t3);font-size:18px;"></span></h1>
+        <p class="page-subtitle">Gère, configure et exporte tes bots Discord</p>
+      </div>
+      <button class="btn btn-primary" onclick="openAddModal()">
+        <span>＋</span>
+        <span class="btn-label">Ajouter un bot</span>
+      </button>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-bar" id="stats-bar" style="display:none;">
+      <div class="stat-chip">
+        <span>🤖</span>
+        <div>
+          <div class="stat-chip-val" id="stat-total">0</div>
+          <div class="stat-chip-lbl">Bots</div>
+        </div>
+      </div>
+      <div class="stat-chip">
+        <span>🟢</span>
+        <div>
+          <div class="stat-chip-val" id="stat-online">0</div>
+          <div class="stat-chip-lbl">En ligne</div>
+        </div>
+      </div>
+      <div class="stat-chip">
+        <span>🧩</span>
+        <div>
+          <div class="stat-chip-val" id="stat-modules">0</div>
+          <div class="stat-chip-lbl">Modules actifs</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bots grid -->
+    <div class="bots-grid" id="bots-grid">
+      <!-- Skeletons -->
+      <div class="bot-card-skeleton" id="sk1">
+        <div class="top skeleton"></div>
+        <div class="body">
+          <div class="line-1 skeleton"></div>
+          <div class="line-2 skeleton"></div>
+          <div class="btns skeleton"></div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- ── Add Bot Modal ─────────────────────────────────── -->
+<div class="modal-backdrop hidden" id="add-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 class="modal-title">Ajouter un Bot</h2>
+      <button class="modal-close" onclick="closeAddModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="token-hint">
+        <span>💡</span>
+        <span>
+          Récupère le token dans le
+          <a href="https://discord.com/developers/applications" target="_blank">Discord Developer Portal</a>
+          → ton app → Bot → "Reset Token".
+          ⚠️ Ne jamais partager ce token.
+        </span>
+      </div>
+      <div class="input-wrap">
+        <label class="input-label">Token du Bot Discord</label>
+        <input type="password" id="bot-token-input" class="input-field"
+          placeholder="MTEx...Yxx.Gxxxx.xxxxxxxxxxxxxxxxxxxx"
+          autocomplete="off"/>
+        <span class="t-xs text-t3 mt-4">Le token est chiffré avec AES-256 avant stockage.</span>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeAddModal()">Annuler</button>
+      <button class="btn btn-primary" id="add-bot-btn" onclick="addBot()">
+        <span class="btn-label">Ajouter le bot</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Delete confirm modal ──────────────────────────── -->
+<div class="modal-backdrop hidden" id="delete-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 class="modal-title">Supprimer le bot ?</h2>
+      <button class="modal-close" onclick="document.getElementById('delete-modal').classList.add('hidden')">×</button>
+    </div>
+    <div class="modal-body">
+      <p class="t-sm text-t2">Cette action est irréversible. La configuration du bot sera définitivement supprimée.</p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="document.getElementById('delete-modal').classList.add('hidden')">Annuler</button>
+      <button class="btn btn-danger" id="confirm-delete-btn">
+        <span class="btn-label">Supprimer</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+
+<script src="/js/ui.js"></script>
+<script src="/js/api.js"></script>
+<script>
+  const MODULE_NAMES = {
+    commands:   'Commandes',
+    reactions:  'Réactions',
+    moderation: 'Modération',
+    music:      'Musique',
+    fun:        'Fun',
+  };
+
+  let botsData = [];
+
+  // ── Init ───────────────────────────────────────────────
+  async function init() {
+    await loadUser();
+    await loadBots();
+  }
+
+  async function loadUser() {
+    try {
+      const { user } = await API.get('/auth/me').then(r => r.json());
+      document.getElementById('user-name').textContent = user.username;
+      if (user.avatar) {
+        const wrap = document.getElementById('user-avatar-wrap');
+        const img  = document.createElement('img');
+        img.src    = `https://cdn.discordapp.com/avatars/${user.discord_id}/${user.avatar}.png?size=64`;
+        img.alt    = user.username;
+        wrap.innerHTML = '';
+        wrap.appendChild(img);
+      } else {
+        document.getElementById('user-avatar-fallback').textContent = user.username[0].toUpperCase();
+      }
+    } catch {}
+  }
+
+  async function loadBots() {
+    try {
+      const { bots } = await API.get('/api/bots').then(r => r.json());
+      botsData = bots;
+      renderBots(bots);
+      updateStats(bots);
+    } catch (err) {
+      document.getElementById('bots-grid').innerHTML =
+        `<p class="text-t3 t-sm" style="padding:20px;">Erreur chargement</p>`;
+    }
+  }
+
+  function renderBots(bots) {
+    const grid = document.getElementById('bots-grid');
+
+    if (bots.length === 0) {
+      grid.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-icon">🤖</div>
+          <h3 class="empty-title">Aucun bot pour l'instant</h3>
+          <p class="empty-desc">Commence par ajouter ton premier bot Discord via son token.</p>
+          <button class="btn btn-primary" onclick="openAddModal()">＋ Ajouter un bot</button>
+        </div>
+      `;
+      document.getElementById('add-card-grid')?.remove();
+      return;
+    }
+
+    let html = bots.map((bot, i) => {
+      const modules = bot.modules || [];
+      const enabledMods = modules.filter(m => m.enabled);
+      const initials = bot.name.charAt(0).toUpperCase();
+      const avatarHtml = bot.avatar
+        ? `<img src="${bot.avatar}" alt="${bot.name}"/>`
+        : `<span>${initials}</span>`;
+      const modsHtml = enabledMods.length > 0
+        ? enabledMods.map(m => `<span class="module-tag ${m.type}">${MODULE_NAMES[m.type] || m.type}</span>`).join('')
+        : `<span class="t-xs text-t3">Aucun module actif</span>`;
+      const isOnline = bot.status === 'online';
+
+      return `
+        <div class="bot-card" style="animation-delay:${i * 0.05}s" id="bot-card-${bot.id}">
+          <div class="bot-card-top">
+            <div class="bot-status-indicator">
+              <div class="status-dot ${isOnline ? 'online' : 'offline'}"></div>
+              ${isOnline ? 'En ligne' : 'Hors ligne'}
+            </div>
+            <div class="bot-card-avatar">${avatarHtml}</div>
+            <div class="bot-card-name">${escapeHtml(bot.name)}</div>
+            <div class="bot-card-id">${bot.client_id || '—'}</div>
+          </div>
+          <div class="bot-card-body">
+            <div class="modules-preview">${modsHtml}</div>
+            <div class="bot-card-actions">
+              <a href="/editor/${bot.id}" class="btn btn-ghost btn-sm">✏️ Éditer</a>
+              <button class="btn btn-sm" style="background:rgba(87,242,135,0.1);color:var(--c-green);border:1px solid rgba(87,242,135,0.2);" onclick="exportBot('${bot.id}')">📦 Export</button>
+              <button class="btn btn-danger btn-sm btn-icon" onclick="confirmDelete('${bot.id}', '${escapeHtml(bot.name)}')" title="Supprimer">🗑️</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    // Add bot card
+    html += `
+      <div class="add-bot-card" onclick="openAddModal()">
+        <div class="add-bot-icon">＋</div>
+        <div>Ajouter un bot</div>
+        <div class="t-xs text-t3">Via le token Discord</div>
+      </div>
+    `;
+
+    grid.innerHTML = html;
+    document.getElementById('bots-count').textContent = `(${bots.length})`;
+  }
+
+  function updateStats(bots) {
+    const online  = bots.filter(b => b.status === 'online').length;
+    const mods    = bots.reduce((acc, b) => acc + (b.modules || []).filter(m => m.enabled).length, 0);
+
+    document.getElementById('stat-total').textContent   = bots.length;
+    document.getElementById('stat-online').textContent  = online;
+    document.getElementById('stat-modules').textContent = mods;
+
+    if (bots.length > 0) document.getElementById('stats-bar').style.display = 'flex';
+  }
+
+  // ── Add bot ─────────────────────────────────────────────
+  function openAddModal() {
+    document.getElementById('add-modal').classList.remove('hidden');
+    setTimeout(() => document.getElementById('bot-token-input').focus(), 100);
+  }
+  function closeAddModal() {
+    document.getElementById('add-modal').classList.add('hidden');
+    document.getElementById('bot-token-input').value = '';
+  }
+
+  async function addBot() {
+    const token = document.getElementById('bot-token-input').value.trim();
+    if (!token) return Toast.warn('Token requis', 'Champ vide');
+
+    const btn = document.getElementById('add-bot-btn');
+    btn.classList.add('loading');
+
+    try {
+      const res  = await API.post('/api/bots/add', { token });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+
+      Toast.success(`Bot "${data.bot.name}" ajouté !`, 'Succès');
+      closeAddModal();
+      await loadBots();
+    } catch (err) {
+      Toast.error(err.message, 'Erreur');
+    } finally {
+      btn.classList.remove('loading');
+    }
+  }
+
+  // ── Export ───────────────────────────────────────────────
+  async function exportBot(id) {
+    try {
+      const res = await fetch(`/api/bots/${id}/export`, {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ format: 'zip' }),
+      });
+      if (!res.ok) { const e = await res.json(); throw new Error(e.error); }
+      const blob = await res.blob();
+      const url  = URL.createObjectURL(blob);
+      const a    = document.createElement('a');
+      a.href = url; a.download = `bot_${id}.zip`; a.click();
+      URL.revokeObjectURL(url);
+      Toast.success('Export téléchargé !', 'Export');
+    } catch (err) {
+      Toast.error(err.message, 'Erreur export');
+    }
+  }
+
+  // ── Delete ───────────────────────────────────────────────
+  function confirmDelete(id, name) {
+    const modal = document.getElementById('delete-modal');
+    modal.classList.remove('hidden');
+    const confirmBtn = document.getElementById('confirm-delete-btn');
+    confirmBtn.onclick = async () => {
+      confirmBtn.classList.add('loading');
+      try {
+        const res = await API.del(`/api/bots/${id}`);
+        if (!res.ok) { const e = await res.json(); throw new Error(e.error); }
+        modal.classList.add('hidden');
+        Toast.success(`Bot "${name}" supprimé`, 'Suppression');
+        await loadBots();
+      } catch (err) {
+        Toast.error(err.message);
+      } finally {
+        confirmBtn.classList.remove('loading');
+      }
+    };
+  }
+
+  // ── Keyboard ─────────────────────────────────────────────
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.add('hidden'));
+    }
+    if (e.key === 'Enter' && !document.getElementById('add-modal').classList.contains('hidden')) {
+      addBot();
+    }
+  });
+
+  function escapeHtml(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  init();
+</script>
+</body>
+</html>
